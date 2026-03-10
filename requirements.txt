@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+jinja2
+weasyprint
+playwright
+psycopg2-binary
+python-dotenv
+asyncpg
+httpx
+minio==7.2.20
+boto3

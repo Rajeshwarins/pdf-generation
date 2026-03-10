@@ -1,0 +1,390 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      {% include "layout.css" %}
+    </style>
+    
+  </head>
+
+  <body onload="subst()">
+    {% set cols_per_page = 6 %}
+
+    <header>
+      <div class="fixed-header">
+        <table border="1" cellpadding="5" cellspacing="0">
+            {% for row in data.template_header.rows %}
+            <tr>
+                {% for cell in row.cells %}
+                <td
+                {% if cell.colSpan %} colspan="{{ cell.colSpan }}" {% endif %}
+                {% if cell.rowSpan %} rowspan="{{ cell.rowSpan }}" {% endif %}
+                {% if cell.align %} align="{{ cell.align }}" {% endif %}
+                class="header-cell"
+                >
+
+                {% if cell.cell_type == "text" %}
+
+                    {{ cell.prefix | default('') }}
+
+                    {% if cell.key == "template_code" %}
+                        {{ data.template_code }}
+
+                    {% elif cell.key == "pqr_no" %}
+                        {{ data.pqr_number }}
+
+                    {% else %}
+
+                        {% if cell.placeholder == "{{page}}" %}
+                           Page <span class="pageNumber"></span> of <span class="totalPages"></span>
+                        {% elif cell.format %}
+                            {{ cell.format
+                                | replace("{{productName}}", data.product_name | default(''))
+                                | replace("{{productCode}}", data.product_code | default(''))
+                            }}
+                        {% else %}
+                            {{ cell.placeholder | default(cell.label | default('')) }}
+                        {% endif %}
+
+                    {% endif %}
+
+                {% elif cell.cell_type == "image" %}
+                    {% if cell.image.signed_url %}
+                        <img 
+                            src="{{ cell.image.signed_url | safe }}" 
+                            style="width: 35px; height: auto;" 
+                        />
+                    {% endif %}
+
+                {% endif %}
+
+                </td>
+                {% endfor %}
+            </tr>
+            {% endfor %}            
+        </table>
+      </div>
+    </header>
+
+    {% set month_names = ["JANUARY","FEBRUARY","MARCH","APRIL","MAY","JUNE", "JULY","AUGUST","SEPTEMBER","OCTOBER","NOVEMBER","DECEMBER"] %}
+    {% set start_formatted = "—" %}
+    {% set end_formatted = "—" %}
+    {% if data.time_period_start %}
+      {% set start_year = data.time_period_start[0:4] %}
+      {% set start_month = month_names[(data.time_period_start[5:7]|int) - 1] %}
+      {% set start_formatted = start_month ~ " " ~ start_year %}
+    {% endif %}
+    {% if data.time_period_end %}
+      {% set end_year = data.time_period_end[0:4] %}
+      {% set end_month = month_names[(data.time_period_end[5:7]|int) - 1] %}
+      {% set end_formatted = end_month ~ " " ~ end_year %}
+    {% endif %}
+
+    <div class="meta-block">
+      <div class="meta-data"><strong>PRODUCT NAME:</strong> {{ data.product_name or "—" }}</div>
+      <div class="meta-data">
+        <strong>MARKET / CUSTOMER:</strong>
+        {% set market = data.market %} {% set customer = data.customer_name %}
+        {% if market and customer %} {{ market }} / {{ customer }} {% elif market %} {{ market }} {% elif customer %} {{ customer }} {% else %} — {% endif %}
+      </div>
+      <div class="meta-data"><strong>REVIEW PERIOD:</strong> {{ start_formatted }} TO {{ end_formatted }}</div>
+      <div class="meta-data"><strong>PREPARED BY:</strong> {{ data.creator_details.name if data.creator_details and data.creator_details.name else "—" }}</div>
+    </div>
+
+    <div class="page-break"></div>
+
+    {% macro render_section(section) %}
+    {% set section_number = section.section_data.section_id if section.section_data and section.section_data.section_id else loop.index %}
+
+    <div class="section-container">
+      <div style="page-break-inside: avoid; page-break-after: avoid;">
+        <div class="section-title">{{ section_number }}. {{ section.section_name }}</div>
+        {% if section.section_desc %}<div class="section-description">{{ section.section_desc }}</div>{% endif %} 
+      </div>
+      
+      {% set tables = section.section_data.section_tables if section.section_data and section.section_data.section_tables else [] %} 
+      {% for table in tables %} 
+        
+        <div class="keep-together">
+            {% set clean_title = table.title or "" %}
+            {% set section_part = (section.section_data.section_id|string).split('.')[0] %}
+            {% set title_first = clean_title.split(' ')[0] %}
+            {% set table_no = (title_first|string).replace('.', '.') %}
+            {% set display_number = section_part ~ "." ~ table_no %}
+            {% set clean_title_text = clean_title.split(' ',1)[1] if ' ' in clean_title else clean_title %}
+            
+            <div style="page-break-inside: avoid; page-break-after: avoid;">
+                {% if clean_title_text|trim %}<div class="sub-section-title">{{ display_number }} {{ clean_title_text }}</div>{% endif %}
+                {# Part label removed from here to prevent "Part 1" appearing at the start #}
+            </div>
+
+            {% if table.table_type == "vertical" %}
+              {% if table.table_data == "dynamic" and table.data %}
+                {# 1. Filter the keys to exclude helper span keys #}
+                {% set filtered_keys = [] %}
+                {% for k in table.data[0].keys() %}
+                    {% if not k.endswith('_span') %}
+                        {% set _ = filtered_keys.append(k) %}
+                    {% endif %}
+                {% endfor %}
+
+                {% set rows = table.data %}
+                {% set total_parts = ((rows|length - 1) // cols_per_page) + 1 %}
+                
+                {% for start in range(0, rows|length, cols_per_page) %}
+                    {# Logic: Only show for Part 2 and beyond #}
+                    {% if loop.index > 1 %}
+                        <div class="part-label">Part {{ loop.index }} of {{ total_parts }}</div>
+                    {% endif %}
+                    
+                    <table border="1">
+                        {# 2. Loop through the filtered_keys instead of all keys #}
+                        {% for key in filtered_keys %}
+                            <tr>
+                                <th {% if key|lower == 'sr_no' or key|lower == 'sr. no.' %} class="col-sr-no" {% endif %}>
+                                    {# 3. Format the key to look like a proper label #}
+                                    {{ key | replace('_', ' ') | title }}
+                                </th>
+                                {% for r in rows[start:start+cols_per_page] %}
+                                <td>
+                                    {% set val = r[key] %}
+                                    {% if val is iterable and val is not string %}
+                                        {{ val | join(', ') }}
+                                    {% else %}
+                                        {{ val if val is not none else '-' }}
+                                    {% endif %}
+                                </td>
+                                {% endfor %}
+                            </tr>
+                        {% endfor %}
+                    </table>
+                {% endfor %}
+
+              {% elif table.data %}
+                    <table border="1">
+                        <tbody>
+                            {% for row_desc in table.row_descriptions %}
+                                <tr>
+                                    <th style="width: 30%; text-align: left;">{{ row_desc.label }}</th>
+                                    <td>
+                                        {% set val = table.data[0].get(row_desc.key, '-') %}
+                                        {% if val is iterable and val is not string %}{{ val | join(', ') }}{% else %}{{ val if val is not none else '-' }}{% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+              {% endif %}
+
+            {% elif table.table_type == "horizontal" %}
+                {% if table.table_data == "dynamic" and table.data %}
+                    {# Dynamic Horizontal Logic #}
+                    {% set row = table.data[0] %}
+                    {% set ns = namespace(all_paths=[], max_depth=0) %}
+                    {% macro build_paths(item, current_path) %}
+                        {% if item is mapping and item.keys()|length > 0 %}
+                            {% for k, v in item.items() %}{{ build_paths(v, current_path + [k]) }}{% endfor %}
+                        {% else %}
+                            {% set _ = ns.all_paths.append(current_path) %}
+                            {% if current_path|length > ns.max_depth %}{% set ns.max_depth = current_path|length %}{% endif %}
+                        {% endif %}
+                    {% endmacro %}
+                    {% for k, v in row.items() %}{{ build_paths(v, [k]) }}{% endfor %}
+
+                    {% set base_cols = ['batch_no_of_finished_product', 'ar_number', 'test_parameter', 'sr_no'] %}
+                    {% set ns_p = namespace(repeating=[], dynamic=[]) %}
+                    
+                    {# --- CORRECTED FILTERING LOGIC START --- #}
+                    {% for path in ns.all_paths %}
+                        {% set last_key = path[-1] | string %}
+                        {# Only add to table if it's NOT a span helper key #}
+                        {% if not last_key.endswith('_span') %}
+                            {% if path[0] in base_cols %}
+                                {% set _ = ns_p.repeating.append(path) %}
+                            {% else %}
+                                {% set _ = ns_p.dynamic.append(path) %}
+                            {% endif %}
+                        {% endif %}
+                    {% endfor %}
+                    {# --- CORRECTED FILTERING LOGIC END --- #}
+
+                    {% set pages = ((ns_p.dynamic|length - 1) // cols_per_page) + 1 if ns_p.dynamic|length > 0 else 1 %}
+                    {% for p in range(pages) %}
+                        {% set current_chunk = ns_p.repeating + ns_p.dynamic[p*cols_per_page : (p*cols_per_page)+cols_per_page] %}
+                        
+                        {# Logic: Only show for Part 2 and beyond #}
+                        {% if pages > 1 and p > 0 %}
+                            <div class="part-label">Part {{ p + 1 }} of {{ pages }}</div>
+                        {% endif %}
+
+                        <table>
+                            <thead>
+                                {% for depth in range(ns.max_depth) %}
+                                    <tr>
+                                    {% set ns_row = namespace(prev_uid=none, span=0, display_val='', is_leaf=false) %}
+                                    {% for path in current_chunk %}
+                                        {% if depth < path|length %}
+                                            {% set val = path[depth] %}{% set uid = path[:depth+1]|join('||') %}{% set leaf_node = (depth + 1 == path|length) %}
+                                            {% if uid == ns_row.prev_uid and not ns_row.is_leaf %}{% set ns_row.span = ns_row.span + 1 %}
+                                            {% else %}
+                                                {% if ns_row.prev_uid is not none %}<th colspan="{{ ns_row.span }}" rowspan="{{ (ns.max_depth - depth) if ns_row.is_leaf else 1 }}">{{ ns_row.display_val|replace('_',' ')|title }}</th>{% endif %}
+                                                {% set ns_row.prev_uid, ns_row.display_val, ns_row.span, ns_row.is_leaf = uid, val, 1, leaf_node %}
+                                            {% endif %}
+                                        {% endif %}
+                                        {% if loop.last and ns_row.prev_uid is not none %}<th colspan="{{ ns_row.span }}" rowspan="{{ (ns.max_depth - depth) if ns_row.is_leaf else 1 }}">{{ ns_row.display_val|replace('_',' ')|title }}</th>{% endif %}
+                                    {% endfor %}
+                                    </tr>
+                                {% endfor %}
+                            </thead>
+                            <tbody>
+                                {% for r in table.data %}
+                                    {% set row_loop = loop %}
+                                    <tr>
+                                        {% for path in current_chunk %}
+                                            {% set col_key = path | join('_') %}
+                                            {% if col_key == 'sr_no' %}
+                                                <td class="col-sr-no" style="vertical-align: middle; text-align: center;">
+                                                    {{ row_loop.index }}
+                                                </td>
+                                            {% else %}
+                                                {% set span_key = col_key ~ '_span' %}
+                                                {% set span = r.get(span_key, 1) %}
+                                                {% if span > 0 %}
+                                                    <td {% if span > 1 %} rowspan="{{ span }}" {% endif %} style="vertical-align: middle;">
+                                                        {% set item = namespace(val=r) %}
+                                                        {% for step in path %}
+                                                            {% if item.val is mapping %}
+                                                                {% set item.val = item.val.get(step) %}
+                                                            {% endif %}
+                                                        {% endfor %}
+                                                        {{ item.val if item.val is not none else '-' }}
+                                                    </td>
+                                                {% endif %}
+                                            {% endif %}
+                                        {% endfor %}
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    {% endfor %}
+
+
+                {% elif table.data and (not table.table_data or table.table_data|string|lower == "null") %}
+                    {# Horizontal Null Logic #}
+                    {% set ns_leafs = namespace(all=[]) %}
+                    {% macro collect_leafs(cols) %}
+                        {% for c in cols %}
+                            {% if c.subColumns %}{{ collect_leafs(c.subColumns) }}
+                            {% else %}{% set _ = ns_leafs.all.append(c) %}{% endif %}
+                        {% endfor %}
+                    {% endmacro %}
+                    {% set _ = collect_leafs(table.columns) %}
+                    {% set pages = ((ns_leafs.all|length - 1) // cols_per_page) + 1 %}
+                    {% for p in range(pages) %}
+                        {% set start_idx = p * cols_per_page %}
+                        {% set current_page_leafs = ns_leafs.all[start_idx:start_idx + cols_per_page] %}
+                        {% set current_page_leaf_keys = [] %}
+                        {% for leaf in current_page_leafs %}{% set _ = current_page_leaf_keys.append(leaf.key) %}{% endfor %}
+
+                        {% macro get_max_depth(cols, level=1) %}
+                            {% set ns_d = namespace(max=level) %}
+                            {% for c in cols %}{% if c.subColumns %}{% set d = get_max_depth(c.subColumns, level + 1)|int %}{% if d > ns_d.max %}{% set ns_d.max = d %}{% endif %}{% endif %}{% endfor %}
+                            {{ ns_d.max }}
+                        {% endmacro %}
+
+                        {% macro count_visible_leafs(col, page_keys) %}
+                            {% if not col.subColumns %}{{ 1 if col.key in page_keys else 0 }}
+                            {% else %}{% set ns_v = namespace(count=0) %}{% for sub in col.subColumns %}{% set ns_v.count = ns_v.count + (count_visible_leafs(sub, page_keys)|int) %}{% endfor %}{{ ns_v.count }}{% endif %}
+                        {% endmacro %}
+
+                        {% set cur_max_depth = get_max_depth(table.columns)|int %}
+                        {% set header_rows = [] %}
+                        {% for i in range(cur_max_depth) %}{% set _ = header_rows.append([]) %}{% endfor %}
+
+                        {% macro build_visible_header(cols, page_keys, level=0) %}
+                            {% for c in cols %}
+                                {% set leaf_count = count_visible_leafs(c, page_keys)|int %}
+                                {% if leaf_count > 0 %}
+                                    {% set rowspan = 1 if c.subColumns else (cur_max_depth - level) %}
+                                    {% set is_sr = (c.key == 'sr_no' or 'sr.' in (c.label|string)|lower) %}
+                                    {% set _ = header_rows[level].append({"label": c.label, "colspan": leaf_count, "rowspan": rowspan, "is_sr": is_sr}) %}
+                                    {% if c.subColumns %}{{ build_visible_header(c.subColumns, page_keys, level + 1) }}{% endif %}
+                                {% endif %}
+                            {% endfor %}
+                        {% endmacro %}
+                        {% set _ = build_visible_header(table.columns, current_page_leaf_keys) %}
+
+                        {# Logic: Only show for Part 2 and beyond #}
+                        {% if pages > 1 and p > 0 %}
+                            <div class="part-label">Part {{ p + 1 }} of {{ pages }}</div>
+                        {% endif %}
+
+                            <table>
+                                <thead>
+                                    {% for row in header_rows %}
+                                    <tr>
+                                        {% for cell in row %}
+                                        <th {% if cell.colspan > 1 %} colspan="{{cell.colspan}}"{% endif %} 
+                                            {% if cell.rowspan > 1 %} rowspan="{{cell.rowspan}}"{% endif %}
+                                            {% if cell.is_sr %} class="col-sr-no" {% endif %}>
+                                            {{ cell.label }}
+                                        </th>
+                                        {% endfor %}
+                                    </tr>
+                                    {% endfor %}
+                                </thead>
+                                <tbody>
+                                    {% for row_item in table.data %}
+                                    {% set row_loop = loop %}
+                                    <tr>
+                                        {% for leaf in current_page_leafs %}
+                                            {% if leaf.key == 'sr_no' or 'sr.' in (leaf.label|string)|lower %}
+                                                <td class="col-sr-no" style="vertical-align: middle; text-align: center;">
+                                                    {{ row_loop.index }}
+                                                </td>
+                                            {% else %}
+                                                {% set span = row_item.get(leaf.key ~ '_span', 1) %}
+                                                {% if span > 0 %}
+                                                    <td {% if span > 1 %} rowspan="{{ span }}" {% endif %} style="vertical-align: middle;">
+                                                        {{ row_item.get(leaf.key, '') if row_item.get(leaf.key) is not none else '-' }}
+                                                    </td>
+                                                {% endif %}
+                                            {% endif %}
+                                        {% endfor %}
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                    {% endfor %}
+                {% endif %}
+            {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    {% endmacro %}
+    
+    {% for section in data.sections %} {{ render_section(section) }} {% endfor %}
+  </body>
+
+
+
+    <script>
+        function subst() {
+            var vars = {};
+            var query_strings = window.location.search.substring(1).split('&');
+            for (var i in query_strings) {
+                var pair = query_strings[i].split('=', 2);
+                vars[pair[0]] = decodeURIComponent(pair[1]);
+            }
+            var keys = ['page', 'topage'];
+            for (var i in keys) {
+                var elements = document.getElementsByClassName(keys[i]);
+                for (var j = 0; j < elements.length; ++j) {
+                    elements[j].textContent = vars[keys[i]];
+                }
+            }
+        }
+    </script>
+    
+</html>

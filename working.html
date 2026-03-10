@@ -1,0 +1,1042 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      {% include "layout.css" %}
+    </style>
+  </head>
+
+  <body>
+    <header>
+      {% if data.template_header %}
+      <div class="fixed-header">
+        <table border="1" cellpadding="5" cellspacing="0">
+          {% for row in data.template_header.rows %}
+          <tr>
+            {% for cell in row.cells %}
+            <td
+              {%
+              if
+              cell.colSpan
+              %}
+              colspan="{{ cell.colSpan }}"
+              {%
+              endif
+              %}
+              {%
+              if
+              cell.rowSpan
+              %}
+              rowspan="{{ cell.rowSpan }}"
+              {%
+              endif
+              %}
+              {%
+              if
+              cell.align
+              %}
+              align="{{ cell.align }}"
+              {%
+              endif
+              %}
+              style="
+                font-size: 14px;
+                font-weight: bold;
+                font-family: Arial, Helvetica, sans-serif;
+              "
+            >
+              {% if cell.cell_type == "text" %} {% if cell.key ==
+              "template_code" %} {{ cell.prefix | default('') }}{{
+              data.template_code }} {% elif cell.key == "pqr_no" %} {{
+              cell.prefix | default('') }}{{ data.pqr_number }} {% else %} {{
+              cell.prefix | default('') }}{{ cell.placeholder |
+              default(cell.label | default('')) }} {% endif %} {% elif
+              cell.cell_type == "image" %}
+              <img
+                src="{{ cell.image.placeholder }}"
+                alt="{{ cell.image.alt }}"
+                style="max-width:{{ cell.image.maxWidth }}px; max-height:{{ cell.image.maxHeight }}px; object-fit:{{ cell.image.objectFit }};"
+              />
+              {% endif %}
+            </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </table>
+      </div>
+      {% endif %}
+    </header>
+
+    <!-- ================= META INFORMATION ================= -->
+    {% set month_names =
+    ["JANUARY","FEBRUARY","MARCH","APRIL","MAY","JUNE","JULY","AUGUST","SEPTEMBER","OCTOBER","NOVEMBER","DECEMBER"]
+    %} {% set start_formatted = "—" %} {% set end_formatted = "—" %} {% if
+    data.time_period_start %} {% set start_year = data.time_period_start[0:4] %}
+    {% set start_month = month_names[(data.time_period_start[5:7] | int) - 1] %}
+    {% set start_formatted = start_month ~ " " ~ start_year %} {% endif %} {% if
+    data.time_period_end %} {% set end_year = data.time_period_end[0:4] %} {%
+    set end_month = month_names[(data.time_period_end[5:7] | int) - 1] %} {% set
+    end_formatted = end_month ~ " " ~ end_year %} {% endif %}
+
+    <div class="meta-block">
+      <div style="margin-bottom: 45px">
+        <strong>Product Name:</strong> {{ data.product_name or "—" }}
+      </div>
+      <div style="margin-bottom: 45px">
+        <strong>Market / Customer:</strong>
+        {% set market = data.market %} {% set customer = data.customer_name %}
+        {% if market and customer %} {{ market }} / {{ customer }} {% elif
+        market %} {{ market }} {% elif customer %} {{ customer }} {% else %} —
+        {% endif %}
+      </div>
+      <div style="margin-bottom: 45px">
+        <strong>Review Period:</strong>
+        {{ start_formatted }} TO {{ end_formatted }}
+      </div>
+      <div>
+        <strong>Created By:</strong> {{ data.creator_details.name if
+        data.creator_details and data.creator_details.name else "—" }}
+      </div>
+    </div>
+
+    <div class="page-break"></div>
+
+    <!-- ================= SECTIONS ================= -->
+    {% macro render_section(section) %} {% set section_number =
+    section.section_data.section_id.split('.')[0] if section.section_data and
+    section.section_data.section_id else loop.index|string %}
+    <div class="section-container">
+      <div class="section-title">
+        {{ section_number }}. {{ section.section_name }}
+      </div>
+
+      {% if section.section_desc %}
+      <div style="margin-bottom: 10px">{{ section.section_desc }}</div>
+      {% endif %} {% set tables = section.section_data.section_tables if
+      section.section_data and section.section_data.section_tables else [] %} {%
+      for table in tables %} {% set display_number = section_number ~ "." ~
+      table.title %} {% set clean_title = table.title or "" %} {% if clean_title
+      %} {% set first_word = clean_title.split(' ')[0] %} {% if
+      first_word.replace('.', '').isdigit() %} {% set clean_title =
+      clean_title.split(' ', 1)[1] if ' ' in clean_title else clean_title %} {%
+      endif %} {% endif %} {% if clean_title|trim %}
+      <div class="sub-section-title">{{ display_number }}</div>
+      {% endif %} {% if table.table_desc %}
+      <div style="margin-bottom: 8px">{{ table.table_desc }}</div>
+      {% endif %}
+
+      <!-- ===== VERTICAL TABLE ===== -->
+      {% if table.table_type == "vertical" %} {#
+      ===================================================== #} {#
+      =============== 1.6.4 CUSTOM TABLE ================== #} {#
+      ===================================================== #} {% set is_164 =
+      table.title and '1.6.4' in table.title %} {% set is_104 = display_number
+      and '10.4' in display_number %} {% if table.table_data == "dynamic" and
+      table.data and table.data|length > 0 %} {% if is_164 %} {% set ns =
+      namespace(test_map={}, metric_keys=[]) %} {% for row in table.data %} {%
+      set test = row.get('', '') %} {% set vendor = row.get('vendor_name', '')
+      %} {# Collect dynamic metric keys #} {% for key in row.keys() %} {% if key
+      not in ['', 'vendor_name'] %} {% if key not in ns.metric_keys %} {% set
+      ns.metric_keys = ns.metric_keys + [key] %} {% endif %} {% endif %} {%
+      endfor %} {% if test and vendor %} {% if test not in ns.test_map %} {% set
+      _ = ns.test_map.update({ test: {} }) %} {% endif %} {% set vendor_metrics
+      = {} %} {% for metric in ns.metric_keys %} {% set _ =
+      vendor_metrics.update({ metric: row.get(metric) }) %} {% endfor %} {% set
+      _ = ns.test_map[test].update({ vendor: vendor_metrics }) %} {% endif %} {%
+      endfor %}
+
+      <table
+        border="1"
+        width="100%"
+        style="border-collapse: collapse; text-align: center"
+      >
+        <tr>
+          <th></th>
+          {% for test, vendors in ns.test_map.items() %}
+          <th colspan="{{ vendors|length }}">{{ test }}</th>
+          {% endfor %}
+        </tr>
+
+        <tr>
+          <th>Vendor Name</th>
+          {% for test, vendors in ns.test_map.items() %} {% for vendor in
+          vendors.keys() %}
+          <th>{{ vendor }}</th>
+          {% endfor %} {% endfor %}
+        </tr>
+
+        {% for metric in ns.metric_keys %}
+        <tr>
+          <th>{{ metric }}</th>
+          {% for test, vendors in ns.test_map.items() %} {% for vendor, values
+          in vendors.items() %}
+          <td>{{ values[metric] if values[metric] is not none else '' }}</td>
+          {% endfor %} {% endfor %}
+        </tr>
+        {% endfor %}
+      </table>
+      {% endif %} {% if is_104 %} {% set ns = namespace(test_map={}) %} {#
+      ---------- BUILD TEST MAP ---------- #} {% for row in table.data %} {% set
+      test = row.get('name', '') %} {% set vendor = row.get('vendor_name', '')
+      %} {% if test and vendor %} {% if test not in ns.test_map %} {% set _ =
+      ns.test_map.update({ test: {} }) %} {% endif %} {% set metrics = {} %} {%
+      for key, value in row.items() %} {% if key not in ['name', 'vendor_name']
+      %} {% set _ = metrics.update({ key: value }) %} {% endif %} {% endfor %}
+      {% set _ = ns.test_map[test].update({ vendor: metrics }) %} {% endif %} {%
+      endfor %} {# ---------- DISPLAY ---------- #} {% for test, vendors in
+      ns.test_map.items() %} {% set vendor_list = vendors.keys() | list %} {%
+      set total_vendors = vendor_list | length %} {% set per_page = 9 %} {% for
+      i in range(0, total_vendors, per_page) %} {% set current_vendors =
+      vendor_list[i:i+per_page] %}
+
+      <table
+        border="1"
+        width="100%"
+        style="
+          border-collapse: collapse;
+          text-align: center;
+          table-layout: fixed;
+        "
+      >
+        <!-- TEST NAME -->
+        <tr>
+          <th style="width: 150px"></th>
+          <th colspan="{{ current_vendors|length }}">{{ test }}</th>
+        </tr>
+
+        <!-- VENDOR HEADER -->
+        <tr>
+          <th style="width: 150px">Vendor Name</th>
+          {% for vendor in current_vendors %}
+          <th
+            style="
+              min-width: 100px;
+              padding: 6px;
+              white-space: normal;
+              word-break: break-word;
+              overflow-wrap: break-word;
+            "
+          >
+            {{ vendor }}
+          </th>
+          {% endfor %}
+        </tr>
+
+        <!-- METRIC ROWS -->
+        {% if vendors %} {% set first_vendor = vendors.values()|list|first %} {%
+        for metric in first_vendor.keys() %}
+        <tr>
+          <th style="padding: 6px">{{ metric }}</th>
+
+          {% for vendor in current_vendors %}
+          <td
+            style="
+              padding: 6px;
+              white-space: normal;
+              word-break: break-word;
+              overflow-wrap: break-word;
+            "
+          >
+            {{ vendors[vendor].get(metric) or 'NA' }}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %} {% endif %}
+      </table>
+      {% endfor %} {% endfor %} {% endif %} {% else %}
+
+      <div class="vertical-section-block">
+        {% if table.data and table.data is iterable and table.data|length > 0
+        and table.data[0] is mapping %} {% set row_data = table.data[0] %} {%
+        else %} {% set row_data = {} %} {% endif %}
+
+        <table style="width: 100%; border-collapse: collapse">
+          <tbody>
+            {% if table.row_descriptions %} {% for row_desc in
+            table.row_descriptions %}
+            <tr>
+              <th style="text-align: left; padding: 5px; font-weight: bold">
+                {{ row_desc.label }}
+              </th>
+              <td style="text-align: left; padding: 5px">
+                {% if row_data and row_desc.key in row_data %} {% set value =
+                row_data[row_desc.key] %} {% if value is iterable and value is
+                not string %} {% set cleaned = [] %} {% for item in value %} {%
+                if item|string|trim != "" %} {% set _ =
+                cleaned.append(item|string|trim) %} {% endif %} {% endfor %} {%
+                if cleaned|length > 0 %} {{ cleaned|join(', ') }} {% else %} -
+                {% endif %} {% else %} {% if value|string|trim != "" %} {{ value
+                }} {% else %} - {% endif %} {% endif %} {% else %} - {% endif %}
+              </td>
+            </tr>
+            {% endfor %} {% else %}
+            <tr>
+              <td colspan="2" style="text-align: center; padding: 10px">
+                No Data Available
+              </td>
+            </tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+
+      {% endif %} {% elif table.table_type == "horizontal" %} {% if
+      table.table_data == "dynamic" and table.data and table.data|length > 0 %}
+      {% set is_162 = table.title and '1.6.2' in table.title %} {% set is_92 =
+      display_number and '9.2' in display_number %} {% set is_163 = table.title
+      and '1.6.3' in table.title %} {% set is_24 = table.title and '2.4' in
+      table.title %} {% set is_34 = table.title and '3.4' in table.title %} {%
+      set is_102 = display_number and '10.2' in display_number %} {% set is_103
+      = display_number and '10.3' in display_number %} {% if is_162 %} {#
+      ================= STEP 1: SPLIT NORMAL & GROUP KEYS ================= #}
+      {% set first_row = table.data[0] %} {% set ns = namespace(normal_keys=[],
+      group_keys=[]) %} {% for key, value in first_row.items() %} {% if value is
+      mapping %} {% if key|trim != "" %} {% set ns.group_keys = ns.group_keys +
+      [key] %} {% endif %} {% else %} {% set ns.normal_keys = ns.normal_keys +
+      [key] %} {% endif %} {% endfor %} {# ================= STEP 2: PAGINATION
+      ================= #} {% set groups_per_page = 2 %} {% set total_groups =
+      ns.group_keys|length %} {% for i in range(0, total_groups,
+      groups_per_page) %} {% if i == 0 %} {# FIRST PAGE → Only 1 group #} {% set
+      page_groups = [ns.group_keys[0]] %} {% set is_first_page = True %} {% set
+      limited_tests = 2 %} {% else %} {# OTHER PAGES → Normal logic #} {% set
+      page_groups = ns.group_keys[i:i+groups_per_page] %} {% set is_first_page =
+      False %} {% set limited_tests = None %} {% endif %}
+
+      <table border="1" width="100%" style="border-collapse: collapse">
+        <thead>
+          <tr>
+            {% if is_first_page %} {% for key in ns.normal_keys %}
+            <th rowspan="2">{{ key }}</th>
+            {% endfor %} {% else %}
+            <th rowspan="2">batch_no_of_finished_product</th>
+            <th rowspan="2">ar_number</th>
+            {% endif %} {% for gkey in page_groups %} {% set group_data =
+            first_row.get(gkey, {}) %} {% if limited_tests %}
+            <th colspan="{{ limited_tests }}">{{ gkey }}</th>
+            {% else %}
+            <th colspan="{{ group_data|length }}">{{ gkey }}</th>
+            {% endif %} {% endfor %}
+          </tr>
+
+          {# ================= ROW 2 : TEST NAMES ================= #}
+          <tr>
+            {% for gkey in page_groups %} {% set group_data =
+            first_row.get(gkey, {}) %} {% if limited_tests %} {% set test_list =
+            group_data.keys()|list %} {% for test_name in
+            test_list[:limited_tests] %}
+            <th>{{ test_name }}</th>
+            {% endfor %} {% else %} {% for test_name, test_values in
+            group_data.items() %}
+            <th>{{ test_name }}</th>
+            {% endfor %} {% endif %} {% endfor %}
+          </tr>
+
+          {# ================= ROW 3 : SPECIFICATION ================= #}
+          <tr>
+            {% if is_first_page %}
+            <th colspan="{{ ns.normal_keys|length }}">Specification</th>
+            {% else %}
+            <th colspan="2">Specification</th>
+            {% endif %} {% for gkey in page_groups %} {% set group_data =
+            first_row.get(gkey, {}) %} {% if limited_tests %} {% set test_list =
+            group_data.keys()|list %} {% for test_name in
+            test_list[:limited_tests] %} {% set test_values =
+            group_data.get(test_name, {}) %}
+            <th>
+              {% if test_values is mapping %} {{
+              test_values.get('specification', '—') }} {% else %} — {% endif %}
+            </th>
+            {% endfor %} {% else %} {% for test_name, test_values in
+            group_data.items() %}
+            <th>
+              {% if test_values is mapping %} {{
+              test_values.get('specification', '—') }} {% else %} — {% endif %}
+            </th>
+            {% endfor %} {% endif %} {% endfor %}
+          </tr>
+        </thead>
+
+        <tbody>
+          {% for batch_group in
+          table.data|groupby('batch_no_of_finished_product') %} {% set batch_no
+          = batch_group.grouper %} {% set rows = batch_group.list %} {% set
+          rowspan = rows|length %} {% for row in rows %}
+          <tr>
+            {% if loop.first %} {% if is_first_page %}
+            <td rowspan="{{ rowspan }}">{{ batch_no }}</td>
+            {% for key in ns.normal_keys[1:] %}
+            <td rowspan="{{ rowspan }}">
+              {{ row.get(key, '—') if row.get(key) is not none and
+              row.get(key)|string|trim != "" else '—' }}
+            </td>
+            {% endfor %} {% else %}
+            <td rowspan="{{ rowspan }}">{{ batch_no }}</td>
+            {% endif %} {% endif %} {% if not is_first_page %}
+            <td>{{ row.get('ar_number', '—') }}</td>
+            {% endif %} {% for gkey in page_groups %} {% set group_data =
+            row.get(gkey, {}) %} {% if limited_tests %} {% set test_list =
+            group_data.keys()|list %} {% for test_name in
+            test_list[:limited_tests] %} {% set test_values =
+            group_data.get(test_name, {}) %}
+            <td>
+              {% if test_values is mapping %} {{ test_values.get('', '—') if
+              test_values.get('') is not none and
+              test_values.get('')|string|trim != "" else '—' }} {% else %} {{
+              test_values if test_values else '—' }} {% endif %}
+            </td>
+            {% endfor %} {% else %} {% for test_name, test_values in
+            group_data.items() %}
+            <td>
+              {% if test_values is mapping %} {{ test_values.get('', '—') if
+              test_values.get('') is not none and
+              test_values.get('')|string|trim != "" else '—' }} {% else %} {{
+              test_values if test_values else '—' }} {% endif %}
+            </td>
+            {% endfor %} {% endif %} {% endfor %}
+          </tr>
+          {% endfor %} {% endfor %}
+        </tbody>
+      </table>
+      {% endfor %} {% endif %} {% if is_163 %} {# ================= COLLECT ALL
+      UNIQUE TEST KEYS FROM ALL ROWS ================= #} {% set ns =
+      namespace(test_keys=[]) %} {% for row in table.data %} {% for key, value
+      in row.items() %} {% if key not in [ 'batch_no_of_finished_product',
+      'ar_number', 'batch_no_of_api', 'vendor_name', 'vendor_address',
+      'item_code' ] %} {% if key not in ns.test_keys %} {% set ns.test_keys =
+      ns.test_keys + [key] %} {% endif %} {% endif %} {% endfor %} {% endfor %}
+      {# Optional: sort test columns alphabetically #} {% set ns.test_keys =
+      ns.test_keys | sort %} {# ================= PAGINATION =================
+      #} {% set tests_per_page = 3 %} {% set total_tests = ns.test_keys|length
+      %} {% for i in range(0, total_tests, tests_per_page) %} {% set page_tests
+      = ns.test_keys[i:i+tests_per_page] %}
+
+      <table border="1" width="100%" style="border-collapse: collapse">
+        {# ================= NAME ROW (MERGED FULL WIDTH) ================= #}
+        <tr>
+          <td colspan="{{ 3 + page_tests|length }}">
+            <strong>Name:</strong>
+            {{ table.data[0].get('vendor_name', '') }} ({{
+            table.data[0].get('item_code', '') }})
+          </td>
+        </tr>
+
+        {# ================= ADDRESS ROW (MERGED FULL WIDTH) =================
+        #}
+        <tr>
+          <td colspan="{{ 3 + page_tests|length }}">
+            <strong>Address:</strong>
+            {{ table.data[0].get('vendor_address', '') }}
+          </td>
+        </tr>
+
+        {# ================= HEADER ROW ================= #}
+        <tr>
+          <th>Batch No. of the Finished Product</th>
+          <th>A.R. No.</th>
+          <th>Batch No. of API</th>
+
+          {% for test in page_tests %}
+          <th>{{ test }}</th>
+          {% endfor %}
+        </tr>
+
+        {# ================= DATA ROWS (GROUPED BY BATCH) ================= #}
+        {% for batch_group in table.data|groupby('batch_no_of_finished_product')
+        %} {% set batch_no = batch_group.grouper %} {% set rows =
+        batch_group.list %} {% set rowspan = rows|length %} {% for row in rows
+        %}
+        <tr>
+          {# Merge batch column vertically #} {% if loop.first %}
+          <td rowspan="{{ rowspan }}">{{ batch_no }}</td>
+          {% endif %}
+
+          <td>{{ row.get('ar_number', '') }}</td>
+          <td>{{ row.get('batch_no_of_api', '') }}</td>
+
+          {% for test in page_tests %}
+          <td>
+            {{ row.get(test) if row.get(test) not in [None, ''] else '' }}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %} {% endfor %}
+      </table>
+
+      {# ================= PAGE BREAK ================= #} {% if i +
+      tests_per_page < total_tests %} {% endif %} {% endfor %} {% endif %} 
+      {% if
+      is_24 %} {# ================= STEP 1: SPLIT NORMAL & GROUP KEYS
+      ================= #} {% set first_row = table.data[0] %} {% set ns =
+      namespace(normal_keys=[], group_keys=[]) %} {% for key, value in
+      first_row.items() %} {% if value is mapping %} {% if key|trim != "" %} {%
+      set ns.group_keys = ns.group_keys + [key] %} {% endif %} {% else %} {% set
+      ns.normal_keys = ns.normal_keys + [key] %} {% endif %} {% endfor %} {#
+      ================= STEP 2: PAGINATION ================= #} {% set
+      groups_per_page = 2 %} {% set total_groups = ns.group_keys|length %} {%
+      for i in range(0, total_groups, groups_per_page) %} {% set page_groups =
+      ns.group_keys[i:i+groups_per_page] %} {% set is_first_page = (i == 0) %}
+
+      <table border="1" width="100%" style="border-collapse: collapse">
+        <thead>
+          {# ================= NAME OF MATERIAL (FULL WIDTH) =================
+          #} {% set col_ns = namespace(total=0) %} {% if is_first_page %} {% set
+          col_ns.total = col_ns.total + 5 %} {% else %} {% set col_ns.total =
+          col_ns.total + 2 %} {% endif %} {% for gkey in page_groups %} {% set
+          col_ns.total = col_ns.total + first_row.get(gkey, {})|length %} {%
+          endfor %}
+
+          <tr>
+            <th
+              colspan="{{ col_ns.total }}"
+              style="
+                text-align: left;
+                font-weight: bold;
+                font-size: 14px;
+                padding: 6px;
+              "
+            >
+              Name of Material : {{ first_row.get('name_of_material', '—') }}
+            </th>
+          </tr>
+
+          {# ================= ROW 1 : GROUP HEADERS ================= #}
+          <tr>
+            <th rowspan="2">batch_no_of_finished_product</th>
+            <th rowspan="2">ar_number</th>
+
+            {% if is_first_page %}
+            <th rowspan="2">item_code</th>
+            <th rowspan="2">vendor_name</th>
+            <th rowspan="2">supplier_name</th>
+            {% endif %} {% for gkey in page_groups %} {% set test_count =
+            first_row.get(gkey, {})|length %}
+            <th colspan="{{ test_count }}">{{ gkey }}</th>
+            {% endfor %}
+          </tr>
+
+          {# ================= ROW 2 : TEST NAMES ================= #}
+          <tr>
+            {% for gkey in page_groups %} {% set group_data =
+            first_row.get(gkey, {}) %} {% if group_data is mapping %} {% for
+            test_name, test_values in group_data.items() %}
+            <th>{{ test_name }}</th>
+            {% endfor %} {% endif %} {% endfor %}
+          </tr>
+
+          {# ================= ROW 3 : SPECIFICATION ================= #}
+          <tr>
+            {% if is_first_page %}
+            <th colspan="5">Specification</th>
+            {% else %}
+            <th colspan="2">Specification</th>
+            {% endif %} {% for gkey in page_groups %} {% set group_data =
+            first_row.get(gkey, {}) %} {% if group_data is mapping %} {% for
+            test_name, test_values in group_data.items() %}
+            <th>
+              {% if test_values is mapping %} {{
+              test_values.get('specification', '—') }} {% else %} — {% endif %}
+            </th>
+            {% endfor %} {% endif %} {% endfor %}
+          </tr>
+        </thead>
+
+        <tbody>
+          {# ================= GROUP BY BATCH ================= #} {% for
+          batch_group in table.data|groupby('batch_no_of_finished_product') %}
+          {% set batch_no = batch_group.grouper %} {% set rows =
+          batch_group.list %} {% set rowspan = rows|length %} {% for row in rows
+          %}
+          <tr>
+            {# ===== MERGED BATCH COLUMN ===== #} {% if loop.first %}
+            <td rowspan="{{ rowspan }}">{{ batch_no }}</td>
+            {% endif %} {# ===== AR NUMBER ===== #}
+            <td>{{ row.get('ar_number', '—') }}</td>
+
+            {# ===== FIRST PAGE EXTRA COLUMNS ===== #} {% if is_first_page %}
+            <td>{{ row.get('item_code', '—') }}</td>
+            <td>{{ row.get('vendor_name', '—') }}</td>
+            <td>{{ row.get('supplier_name', '—') }}</td>
+            {% endif %} {# ===== RESULT VALUES ===== #} {% for gkey in
+            page_groups %} {% set group_data = row.get(gkey) %} {% set
+            first_group_data = first_row.get(gkey, {}) %} {% if group_data is
+            mapping %} {% for test_name, test_values in group_data.items() %}
+            <td>
+              {% if test_values is mapping %} {{ test_values.get('', 'NA') if
+              test_values.get('') is not none and
+              test_values.get('')|string|trim != "" else 'NA' }} {% else %} {{
+              test_values if test_values else 'NA' }} {% endif %}
+            </td>
+            {% endfor %} {% else %} {% for test_name, test_values in
+            first_group_data.items() %}
+            <td>NA</td>
+            {% endfor %} {% endif %} {% endfor %}
+          </tr>
+          {% endfor %} {% endfor %}
+        </tbody>
+      </table>
+
+      {% if i + groups_per_page < total_groups %} {% endif %} {% endfor %} {%
+      endif %} 
+      
+      {% if is_34 and table.data %} {% set first_row = table.data[0] %}
+
+      <table
+        border="1"
+        width="100%"
+        style="border-collapse: collapse; table-layout: fixed"
+      >
+        <thead>
+          <tr>
+            <th colspan="5" style="text-align: left">
+              Name of Material : {{ first_row.name_of_material or 'NA' }}
+            </th>
+          </tr>
+          <tr>
+            <th style="width: 20%">Batch No. of Finished Product</th>
+            <th style="width: 20%">Item Code</th>
+            <th style="width: 20%">AR No.</th>
+            <th style="width: 20%">Vendor’s Name</th>
+            <th style="width: 20%">Remarks (if any)</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {% for batch, batch_rows in table.data |
+          groupby('batch_no_of_finished_product') %} {# Unique item_codes in
+          this batch #} {% set item_codes = batch_rows |
+          map(attribute='item_code') | unique | list %} {% set batch_rowspan =
+          item_codes | length %} {# Determine if each column can be merged #} {%
+          set batch_ar = batch_rows | map(attribute='ar_number') | unique | list
+          %} {% set batch_vendor = batch_rows | map(attribute='vendor_name') |
+          unique | list %} {% set batch_remarks = batch_rows |
+          map(attribute='remarks') | unique | list %} {% set batch_ar_same =
+          batch_ar | length == 1 %} {% set batch_vendor_same = batch_vendor |
+          length == 1 %} {% set batch_remarks_same = batch_remarks | length == 1
+          %} {% set batch_item_same = item_codes | length == 1 %} {% set
+          first_row_data = batch_rows[0] %} {% for item_code in item_codes %}
+          <tr>
+            {# Merge Batch #} {% if loop.first %}
+            <td rowspan="{{ batch_rowspan }}">{{ batch or 'NA' }}</td>
+            {% endif %} {# Merge Item Code if all same, else per row #} {% if
+            batch_item_same and loop.first %}
+            <td rowspan="{{ batch_rowspan }}">
+              {{ first_row_data.item_code or 'NA' }}
+            </td>
+            {% else %}
+            <td>{{ item_code or 'NA' }}</td>
+            {% endif %} {# Merge AR Number if same #} {% if batch_ar_same and
+            loop.first %}
+            <td rowspan="{{ batch_rowspan }}">
+              {{ first_row_data.ar_number or 'NA' }}
+            </td>
+            {% elif not batch_ar_same %}
+            <td>
+              {{ (batch_rows | selectattr('item_code','equalto',item_code) |
+              list)[0].ar_number or 'NA' }}
+            </td>
+            {% endif %} {# Merge Vendor if same #} {% if batch_vendor_same and
+            loop.first %}
+            <td rowspan="{{ batch_rowspan }}">
+              {{ first_row_data.vendor_name or 'NA' }}
+            </td>
+            {% elif not batch_vendor_same %}
+            <td>
+              {{ (batch_rows | selectattr('item_code','equalto',item_code) |
+              list)[0].vendor_name or 'NA' }}
+            </td>
+            {% endif %} {# Merge Remarks if same #} {% if batch_remarks_same and
+            loop.first %}
+            <td rowspan="{{ batch_rowspan }}" style="word-wrap: break-word">
+              {{ first_row_data.remarks or 'NA' }}
+            </td>
+            {% elif not batch_remarks_same %}
+            <td style="word-wrap: break-word">
+              {{ (batch_rows | selectattr('item_code','equalto',item_code) |
+              list)[0].remarks or 'NA' }}
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %} {% endfor %}
+        </tbody>
+      </table>
+      {% endif %} {% if is_92 and table.data %} {# ================= STEP 1:
+      SPLIT NORMAL & STAGE KEYS ================= #} {% set first_row =
+      table.data[0] %} {% set ns = namespace(normal_keys=['test_parameter'],
+      stage_keys=[]) %} {% for key, value in first_row.items() %} {% if key !=
+      'test_parameter' and value is mapping and key|trim != "" %} {% set
+      ns.stage_keys = ns.stage_keys + [key] %} {% elif key == 'test_parameter'
+      %} {% set ns.normal_keys = ns.normal_keys + [] %} {% endif %} {% endfor %}
+      {# ================= STEP 2: PAGINATION ================= #} {% set
+      stages_per_page = 2 %} {% set total_stages = ns.stage_keys|length %} {%
+      for i in range(0, total_stages, stages_per_page) %} {% set page_stages =
+      ns.stage_keys[i:i+stages_per_page] %} {% set is_first_page = (i == 0) %}
+
+      <table
+        border="1"
+        width="100%"
+        style="border-collapse: collapse; table-layout: fixed"
+      >
+        <thead>
+          {# ---------- ROW 1: STAGE HEADERS ---------- #}
+          <tr>
+            {% for key in ns.normal_keys %}
+            <th rowspan="4">{{ key }}</th>
+            {% endfor %} {% for stage in page_stages %} {% set stage_data =
+            first_row.get(stage, {}) %} {% set test_count = stage_data|length %}
+            <th colspan="{{ test_count }}">{{ stage }}</th>
+            {% endfor %}
+          </tr>
+
+          {# ---------- ROW 2: CPP HEADERS ---------- #}
+          <tr>
+            {% for stage in page_stages %} {% set stage_data =
+            first_row.get(stage, {}) %} {% for cpps, param_dict in
+            stage_data.items() %}
+            <th>{{ cpps }}</th>
+            {% endfor %} {% endfor %}
+          </tr>
+
+          {# ---------- ROW 3: PARAMETER HEADERS ---------- #}
+          <tr>
+            {% for stage in page_stages %} {% set stage_data =
+            first_row.get(stage, {}) %} {% for cpps, param_dict in
+            stage_data.items() %} {% for param, spec in param_dict.items() %}
+            <th>{{ param }}</th>
+            {% endfor %} {% endfor %} {% endfor %}
+          </tr>
+
+          {# ---------- ROW 4: SPECIFICATION HEADERS ---------- #}
+          <tr>
+            {% for stage in page_stages %} {% set stage_data =
+            first_row.get(stage, {}) %} {% for cpps, param_dict in
+            stage_data.items() %} {% for param, spec in param_dict.items() %} {%
+            for spec_name in spec.keys() %}
+            <th>{{ spec_name }}</th>
+            {% endfor %} {% endfor %} {% endfor %} {% endfor %}
+          </tr>
+        </thead>
+
+        <tbody>
+          {% for batch_group in table.data|groupby('test_parameter') %} {% set
+          test_param = batch_group.grouper %} {% set rows = batch_group.list %}
+          {% set rowspan = rows|length %} {% for row in rows %}
+          <tr>
+            {% if loop.first %}
+            <td rowspan="{{ rowspan }}">{{ test_param }}</td>
+            {% endif %} {% for stage in page_stages %} {% set stage_data =
+            row.get(stage, {}) %} {% for cpps, param_dict in stage_data.items()
+            %} {% for param, spec in param_dict.items() %} {% for spec_name,
+            spec_value in spec.items() %}
+            <td>{{ spec_value if spec_value is not none else '—' }}</td>
+            {% endfor %} {% endfor %} {% endfor %} {% endfor %}
+          </tr>
+          {% endfor %} {% endfor %}
+        </tbody>
+      </table>
+
+      {% if i + stages_per_page < total_stages %} {% endif %} {% endfor %} {%
+      endif %} 
+
+
+      {% if is_102 %} 
+      {# ================= SETTINGS ================= #} 
+      {% set page_width = 1000 %} {% set first_column_width = 180 %} {% set
+      data_column_width = 80 %} {% set available_width = page_width -
+      first_column_width %} {% set max_columns_per_page = (available_width //
+      data_column_width) %} {% set stages = [] %} {# ================= COLLECT
+      STAGES ================= #} {% for row in table.data %} {% for stage_name,
+      stage_data in row.items() if stage_name != 'test_parameter' %} {% if
+      stage_name not in stages %} {% set _ = stages.append(stage_name) %} {%
+      endif %} {% endfor %} {% endfor %} {% for stage_name in stages %} {% set
+      first_row = table.data[0] %} {% set stage_data = first_row.get(stage_name,
+      {}) %} {# ================= BUILD FLAT COLUMN STRUCTURE =================
+      #} {% set columns = [] %} {% for group_name, specs in stage_data.items()
+      %} {% if group_name and group_name|trim != '' %} {% for spec_name, tests
+      in specs.items() %} {% for test_name, special_vars in tests.items() %} {%
+      if special_vars and special_vars|length > 0 %} {% for special_variable in
+      special_vars.keys() %} {% set _ = columns.append({ "group": group_name,
+      "spec": spec_name, "test": test_name, "variable": special_variable }) %}
+      {% endfor %} {% else %} {% set _ = columns.append({ "group": group_name,
+      "spec": spec_name, "test": test_name, "variable": "NA" }) %} {% endif %}
+      {% endfor %} {% endfor %} {% endif %} {% endfor %} {# =================
+      SPLIT BY PAGE WIDTH ================= #} {% for column_batch in
+      columns|batch(max_columns_per_page) %}
+
+      <table
+        border="1"
+        style="
+          border-collapse: collapse;
+          margin-bottom: 20px;
+          table-layout: fixed;
+          width: 100%;
+          font-size: 10px;
+        "
+      >
+        <thead>
+          {# ===== ROW 1 : STAGE ===== #}
+          <tr>
+            <th
+              rowspan="5"
+              style="width:{{ first_column_width }}px;
+                                        word-wrap:break-word;
+                                        white-space:normal;"
+            >
+              Test Parameter
+            </th>
+
+            <th
+              colspan="{{ column_batch|length }}"
+              style="word-wrap: break-word; white-space: normal"
+            >
+              {{ stage_name }} {% if not loop.first %}(Continued){% endif %}
+            </th>
+          </tr>
+
+          {# ===== ROW 2 : GROUP ===== #}
+          <tr>
+            {% set ns = namespace(prev=None, count=0) %} {% for col in
+            column_batch + [None] %} {% if col and col.group == ns.prev %} {%
+            set ns.count = ns.count + 1 %} {% else %} {% if ns.prev is not none
+            %}
+            <th
+              colspan="{{ ns.count }}"
+              style="width:{{ data_column_width * ns.count }}px;
+                                                    word-wrap:break-word;
+                                                    white-space:normal;"
+            >
+              {{ ns.prev }}
+            </th>
+            {% endif %} {% if col %} {% set ns.prev = col.group %} {% set
+            ns.count = 1 %} {% endif %} {% endif %} {% endfor %}
+          </tr>
+
+          {# ===== ROW 3 : SPEC ===== #}
+          <tr>
+            {% set ns = namespace(prev=None, count=0) %} {% for col in
+            column_batch + [None] %} {% if col and col.spec == ns.prev %} {% set
+            ns.count = ns.count + 1 %} {% else %} {% if ns.prev is not none %}
+            <th
+              colspan="{{ ns.count }}"
+              style="width:{{ data_column_width * ns.count }}px;
+                                                    word-wrap:break-word;
+                                                    white-space:normal;"
+            >
+              {{ ns.prev }}
+            </th>
+            {% endif %} {% if col %} {% set ns.prev = col.spec %} {% set
+            ns.count = 1 %} {% endif %} {% endif %} {% endfor %}
+          </tr>
+
+          {# ===== ROW 4 : TEST ===== #}
+          <tr>
+            {% set ns = namespace(prev=None, count=0) %} {% for col in
+            column_batch + [None] %} {% if col and col.test == ns.prev %} {% set
+            ns.count = ns.count + 1 %} {% else %} {% if ns.prev is not none %}
+            <th
+              colspan="{{ ns.count }}"
+              style="width:{{ data_column_width * ns.count }}px;
+                                                    word-wrap:break-word;
+                                                    white-space:normal;"
+            >
+              {{ ns.prev }}
+            </th>
+            {% endif %} {% if col %} {% set ns.prev = col.test %} {% set
+            ns.count = 1 %} {% endif %} {% endif %} {% endfor %}
+          </tr>
+
+          {# ===== ROW 5 : VARIABLE ===== #}
+          <tr>
+            {% for col in column_batch %}
+            <th
+              style="width:{{ data_column_width }}px;
+                                            word-wrap:break-word;
+                                            white-space:normal;"
+            >
+              {{ col.variable }}
+            </th>
+            {% endfor %}
+          </tr>
+        </thead>
+
+        <tbody>
+          {% for row in table.data %}
+          <tr>
+            <td
+              style="width:{{ first_column_width }}px;
+                                        word-wrap:break-word;
+                                        white-space:normal;"
+            >
+              {{ row.test_parameter }}
+            </td>
+
+            {% set row_stage = row.get(stage_name, {}) %} {% for col in
+            column_batch %} {% set group_data = row_stage.get(col.group, {}) %}
+            {% set spec_data = group_data.get(col.spec, {}) %} {% set test_data
+            = spec_data.get(col.test, {}) %}
+
+            <td
+              style="width:{{ data_column_width }}px;
+                                            word-wrap:break-word;
+                                            white-space:normal;"
+            >
+              {{ test_data.get(col.variable) or 'NA' }}
+            </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endfor %} {% endfor %} {% endif %} 
+      
+      {% if is_103 %} 
+      {% set first_row = table.data[0] %} 
+      {# ================= COLLECT UNIQUE TESTS ================= #} 
+      {% set tests = [] %} 
+      {% for key, value in first_row.items() %} 
+      {% if key not in ['test_parameter', 'vendor_name',
+      'item_code'] %} {% set _ = tests.append({ "test": key, "specs":
+      value.keys()|list }) %} {% endif %} {% endfor %} {# ================= LOOP
+      EACH TEST (ONE PER PAGE) ================= #} {% for test in tests %}
+
+      <div style="margin-bottom: 10px; font-weight: bold">
+        Vendor Name : {{ first_row.vendor_name or 'NA' }} {% if
+        first_row.item_code and first_row.item_code|trim != '' %} ({{
+        first_row.item_code }}) {% endif %}
+      </div>
+
+      <table border="1" width="100%" style="border-collapse: collapse">
+        <thead>
+          <tr>
+            <th rowspan="2">Test Parameter</th>
+            <th colspan="{{ test.specs|length }}">{{ test.test }}</th>
+          </tr>
+
+          <tr>
+            {% for spec in test.specs %}
+            <th>{{ spec }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+
+        <tbody>
+          {% for row in table.data %}
+          <tr>
+            <td>{{ row.test_parameter }}</td>
+
+            {% set row_test = row.get(test.test, {}) %} {% for spec in
+            test.specs %}
+            <td>{{ row_test.get(spec) or 'NA' }}</td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endfor %} {% endif %} {% else %}
+
+
+      <!-- ✅ YOUR ORIGINAL LOGIC (UNCHANGED) -->
+      <table
+        style="width: 100%; border-collapse: collapse; table-layout: fixed"
+      >
+        <thead>
+          {% if table.columns %}
+          <tr>
+            {% for col in table.columns %} {% if col.key != "type" %} {% if
+            col.isGroupHeader %}
+            <th
+              colspan="{{ col.subColumns|length }}"
+              style="border: 1px solid #000; padding: 5px; text-align: center"
+            >
+              {{ col.label }}
+            </th>
+            {% elif not col.parentColumn %}
+            <th
+              rowspan="2"
+              style="border: 1px solid #000; padding: 5px; text-align: center"
+            >
+              {{ col.label }}
+            </th>
+            {% endif %} {% endif %} {% endfor %}
+          </tr>
+
+          <tr>
+            {% for col in table.columns %} {% if col.key != "type" and
+            col.isGroupHeader %} {% for sub in col.subColumns %}
+            <th
+              style="border: 1px solid #000; padding: 5px; text-align: center"
+            >
+              {{ sub.label }}
+            </th>
+            {% endfor %} {% endif %} {% endfor %}
+          </tr>
+          {% endif %}
+        </thead>
+
+        <tbody>
+          {% if table.data and table.data|length > 0 %} {% set ns =
+          namespace(sr_no=1) %} {% for row in table.data %}
+          <tr>
+            {% for col in table.columns %} {% if col.key != "type" %} {% if
+            col.key == "sr_no" %}
+            <td
+              style="
+                border: 1px solid #000;
+                padding: 3px;
+                text-align: center;
+                word-wrap: break-word;
+              "
+            >
+              {{ ns.sr_no }} {% set ns.sr_no = ns.sr_no + 1 %}
+            </td>
+            {% elif col.isGroupHeader %} {% for sub in col.subColumns %}
+            <td
+              style="
+                border: 1px solid #000;
+                padding: 5px;
+                text-align: center;
+                word-wrap: break-word;
+              "
+            >
+              {% set value = row.get(sub.key) %} {{ value if value is not none
+              and value|string|trim != "" else "—" }}
+            </td>
+            {% endfor %} {% else %}
+            <td
+              style="
+                border: 1px solid #000;
+                padding: 5px;
+                text-align: center;
+                word-wrap: break-word;
+              "
+            >
+              {% set value = row.get(col.key) %} {{ value if value is not none
+              and value|string|trim != "" else "—" }}
+            </td>
+            {% endif %} {% endif %} {% endfor %}
+          </tr>
+          {% endfor %} {% else %}
+          <tr>
+            {% set ns_total = namespace(total=0) %} {% for col in table.columns
+            %} {% if col.key != "type" %} {% if col.isGroupHeader and
+            col.subColumns %} {% set ns_total.total = ns_total.total +
+            (col.subColumns | length) %} {% else %} {% set ns_total.total =
+            ns_total.total + 1 %} {% endif %} {% endif %} {% endfor %}
+            <td
+              colspan="{{ ns_total.total }}"
+              style="text-align: center; padding: 10px"
+            >
+              No Data Available
+            </td>
+          </tr>
+          {% endif %}
+        </tbody>
+      </table>
+
+      {% endif %} {% endif %} {% endfor %}
+    </div>
+
+    {% endmacro %} {% for section in data.sections %} {{ render_section(section)
+    }} {% endfor %}
+  </body>
+</html>

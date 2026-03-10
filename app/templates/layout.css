@@ -1,0 +1,250 @@
+:root {
+  --pdf-header-height: 130px;
+  --pdf-header-gap: 12px;
+  --primary-color: #334155;
+  --header-bg: #f1f5f9;
+  --border-color: #000;
+}
+
+.fixed-header table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  word-wrap: break-word;
+}
+
+.header-cell {
+  overflow: hidden;
+  word-break: break-word;
+  vertical-align: middle;
+}
+
+@page {
+  @top-center {
+    content: element(header);
+  }
+  margin-top: 100px; /* Adjust based on your header height */
+  margin-bottom: 20px; /* Keeps footer area empty */
+}
+
+@page {
+  size: A4;
+  margin: 160px 30px 40px 30px;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  font-size: 10px;
+  color: #1e293b;
+}
+
+.fixed-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--pdf-header-height);
+  background: #fff;
+  z-index: 9999;
+}
+
+.fixed-header table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.header-image {
+  max-width: 120px;
+  max-height: 60px;
+  object-fit: contain;
+}
+
+.meta-block {
+  border: 1px solid var(--border-color);
+  width: 100%;
+  box-sizing: border-box;
+  padding: 70px 0;
+  margin-bottom: 30px;
+  page-break-inside: avoid;
+}
+
+.meta-data {
+  padding: 10px 10px 10px 20px;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+/* --- THE FIX: KEEPING HEADERS WITH TABLES --- */
+.keep-together {
+  page-break-inside: auto !important; 
+  display: block;
+}
+
+.section-title {
+  margin-top: 30px;
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: bold;
+  page-break-after: avoid !important;
+  break-after: avoid !important;
+}
+
+.sub-section-title {
+  margin-top: 10px;
+  margin-bottom: 5px;
+  font-weight: bold;
+  page-break-after: avoid !important;
+  break-after: avoid !important;
+}
+
+/* --- TABLE STYLING --- */
+table {
+  width: 100%;
+  border-collapse: collapse !important; /* Critical for border continuity */
+  border-spacing: 0;
+  table-layout: fixed;
+  page-break-inside: auto;
+  border: 1px solid #000 !important;
+  border-bottom: 1px solid #000 !important;
+}
+
+th, td {
+  border: 1px solid var(--border-color);
+  /* Explicitly define side borders to force rendering on page breaks */
+  border-left: 1px solid #000 !important;
+  border-right: 1px solid #000 !important;
+  vertical-align: middle;
+  padding: 6px 4px;
+  word-wrap: break-word;
+  box-sizing: border-box;
+}
+
+th {
+  background-color: var(--header-bg);
+  font-weight: bold;
+}
+
+.col-sr-no {
+  width: 45px !important;
+  text-align: center !important;
+}
+
+/* Removes the line between duplicate rows to simulate merging */
+.merged-row-top {
+    border-top: none !important;
+}
+
+/* Hides text in duplicate cells so the value only shows once */
+.hidden-text {
+    visibility: hidden;
+    height: 0;
+    overflow: hidden;
+}
+tr, td, th {
+    -webkit-box-decoration-break: clone !important;
+    box-decoration-break: clone !important;
+}
+td[rowspan] {
+    border-bottom: 1px solid #000 !important;
+}
+tbody tr {
+    page-break-inside: avoid; /* Keeps individual rows from splitting internally */
+}
+
+/* Force Part Label to stay with the table */
+.part-label {
+    background-color: var(--primary-color);
+    color: white;
+    padding: 4px 10px;
+    display: inline-block;
+    font-weight: bold;
+    border-radius: 4px 4px 0 0;
+    margin-top: 15px;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+}
+
+thead {
+  display: table-header-group !important;
+}
+tr {
+  page-break-inside: avoid !important;
+  break-inside: avoid;
+}
+tbody tr:nth-child(even) {
+  background-color: #fcfcfc;
+}
+
+.page-break {
+  page-break-after: always;
+}
+
+
+/* Glue the title to the content following it */
+.section-title, 
+.sub-section-title,
+.section-description {
+  page-break-after: avoid !important;
+  break-after: avoid !important;
+}
+
+/* Ensure the table header repeats on every page if it breaks */
+thead {
+  display: table-header-group;
+}
+
+/* Prevent a break immediately after the Part label */
+.part-label {
+    background-color: var(--primary-color);
+    color: white;
+    padding: 4px 10px;
+    display: inline-block;
+    font-weight: bold;
+    border-radius: 4px 4px 0 0;
+    margin-top: 15px;
+    
+    /* The Fix: Force the label to move to the next page with the table */
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+}
+
+/* Optional: If a section is very small, keep it on one page */
+.section-container {
+  page-break-inside: auto;
+  margin-bottom: 20px;
+}
+td[rowspan] {
+    border-left: 1px solid #000 !important;
+    border-right: 1px solid #000 !important;
+    border-bottom: 1px solid #000 !important;
+    border-top: 1px solid #000 !important;
+}
+
+/* If it's a duplicate row, hide the text and the TOP border */
+td.is-duplicate {
+    border-top: none !important;
+    color: transparent; /* Text is there for screen readers but invisible */
+    font-size: 0; 
+}
+
+/* If it's the first row of a merge, hide the BOTTOM border */
+/* BUT: We only do this if it's NOT the last row of the page (handled by browser) */
+td.is-main {
+    border-bottom: 1px solid transparent !important;
+}
+
+.merged-main {
+    border-bottom: none !important;
+}
+
+.merged-duplicate {
+    border-top: none !important;
+}
+
+.hidden-text {
+    visibility: hidden;
+    display: block;
+    height: 0;
+}
